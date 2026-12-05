@@ -56,6 +56,5 @@ The charts are written to `previews/`.
 
 ## 4. Keep it online
 
-The bot only works while `bot.py` is running. For 24/7 uptime, run it on a server.
-- **Daytime only, free:** GitHub Actions. See [DEPLOY-GITHUB.md](DEPLOY-GITHUB.md).
-- **24/7 on a cloud VM:** see [DEPLOY-GOOGLE.md](DEPLOY-GOOGLE.md) or [DEPLOY-ORACLE.md](DEPLOY-ORACLE.md).
+The bot only works while `bot.py` is running. This repository runs it on GitHub Actions
+every day during a time window. See [DEPLOY-GITHUB.md](DEPLOY-GITHUB.md).

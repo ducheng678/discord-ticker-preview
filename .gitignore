@@ -6,7 +6,6 @@
 *.swp
 *.swo
 *.bak
-ticker-bot.tgz
 bot.log
 .venv/
 previews/
