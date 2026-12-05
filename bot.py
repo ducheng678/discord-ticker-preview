@@ -10,7 +10,6 @@ import logging
 import os
 import re
 import time
-from datetime import datetime, timezone
 
 import discord
 from discord import app_commands
@@ -54,20 +53,9 @@ def build_preview(q: Quote) -> tuple[discord.Embed, discord.File | None]:
         url=q.url,  # TradingView chart
         description=desc,
         color=discord.Color.from_str(UP_COLOR if q.up else DOWN_COLOR),
-        timestamp=datetime.now(timezone.utc),
     )
     if q.logo.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".gif")):  # Discord can't show SVG
         embed.set_thumbnail(url=q.logo)
-
-    ref = "24h ago" if q.change_label == "24h" else "prev close"
-    parts = [q.exchange] if q.exchange else []
-    parts.append(f"{ref} {fmt_price(q.ref_price)}")
-    parts.append(f"{q.source}, {'real-time' if q.realtime else 'may be delayed'}")
-    if q.ext_price is not None and q.source != "Yahoo Finance":
-        parts.append(f"{q.ext_label.lower()}: Yahoo")
-    if q.chart_note:
-        parts.append(q.chart_note)
-    embed.set_footer(text=" · ".join(parts))
 
     png = render_sparkline(q)
     if not png:
