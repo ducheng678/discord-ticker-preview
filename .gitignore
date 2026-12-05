@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+# editor backup/undo files (can contain copies of .env)
+*~
+*.swp
+*.swo
+*.bak
+ticker-bot.tgz
+bot.log
+.venv/
+previews/
+__pycache__/

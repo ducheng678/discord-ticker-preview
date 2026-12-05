@@ -1,0 +1,65 @@
+# Runs the Discord bot during the daily window (see deploy/gha_session.py).
+#
+# - Every hour, a run checks the clock. Outside the window it exits in seconds.
+# - Inside the window it runs the bot for up to ~5h45m (GitHub stops jobs at 6h),
+#   then queues the next run itself, so the bot comes back within about a minute.
+# - The concurrency group makes sure only ONE bot runs at a time: a new run waits
+#   until the current one has finished.
+#
+# Repository settings (Settings -> Secrets and variables -> Actions):
+#   Secrets:   DISCORD_TOKEN, FINNHUB_API_KEY
+#   Variables (optional): BOT_TIMEZONE, BOT_DAY_START, BOT_DAY_END
+name: Discord bot
+
+on:
+  schedule:
+    - cron: "5 * * * *"   # every hour at :05 (GitHub can start scheduled runs late)
+  workflow_dispatch:       # "Run workflow" button, and the hand-over between sessions
+
+concurrency:
+  group: discord-bot
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write           # lets a session queue the next one
+
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    env:
+      BOT_TIMEZONE: ${{ vars.BOT_TIMEZONE || 'America/Chicago' }}
+      BOT_DAY_START: ${{ vars.BOT_DAY_START || '08:00' }}
+      BOT_DAY_END: ${{ vars.BOT_DAY_END || '22:00' }}
+      MAX_SESSION_MINUTES: "345"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Inside the daily window?
+        id: window
+        run: python3 deploy/gha_session.py check
+
+      - uses: actions/setup-python@v5
+        if: steps.window.outputs.run == 'true'
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install packages
+        if: steps.window.outputs.run == 'true'
+        run: pip install -r requirements.txt
+
+      - name: Run the bot
+        id: session
+        if: steps.window.outputs.run == 'true'
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+        run: python deploy/gha_session.py run
+
+      - name: Queue the next session
+        if: steps.session.outputs.continue == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run "${{ github.workflow }}" --repo "${{ github.repository }}" --ref "${{ github.ref_name }}"
