@@ -31,3 +31,7 @@ for sym in symbols:
     print(f"{q.name} | {q.symbol} {fmt_price(q.price)} {q.change_pct:+.2f}% {q.change_label} "
           f"| {q.source}{' real-time' if q.realtime else ' delayed'} | {q.exchange} "
           f"| {len(q.closes)} pts | {q.url}" + (f" -> {path}" if png else " (no chart)"))
+    if q.ext_price is not None:
+        n_ext = int(q.ext_mask.sum()) if q.ext_mask is not None else 0
+        print(f"    {q.ext_label}: {fmt_price(q.ext_price)} {q.ext_change_pct:+.2f}% "
+              f"({n_ext} extended-hours chart points)")

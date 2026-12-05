@@ -81,6 +81,11 @@ class Quote:
     change_label: str = "today"
     logo: str = ""
     chart_note: str = field(default="")  # e.g. "chart: Yahoo" when it differs from source
+    # Pre-market / after-hours trading (US stocks). ext_price is compared with `price`,
+    # which is then the last regular-session close.
+    ext_label: str = ""                  # "Pre-market" or "After hours"
+    ext_price: float | None = None
+    ext_mask: np.ndarray | None = None   # True for chart points outside 9:30-16:00 ET
 
     @property
     def change(self) -> float:
@@ -93,6 +98,19 @@ class Quote:
     @property
     def up(self) -> bool:
         return self.change >= 0
+
+    @property
+    def live_price(self) -> float:
+        """Most recent trade: extended-hours price if there is one."""
+        return self.ext_price if self.ext_price is not None else self.price
+
+    @property
+    def ext_change(self) -> float:
+        return (self.ext_price - self.price) if self.ext_price is not None else 0.0
+
+    @property
+    def ext_change_pct(self) -> float:
+        return (self.ext_change / self.price * 100) if self.price else 0.0
 
     @property
     def url(self) -> str:
@@ -180,8 +198,10 @@ def fetch_finnhub(sym: str, key: str) -> Quote | None:
     prof = _profile_cache[sym]
 
     # Finnhub's free plan has no intraday candles, so the line comes from Yahoo.
+    # Its quote also stops at the 16:00 ET close, so pre-market/after-hours prices come from Yahoo.
     ysym = sym.replace(".", "-")
-    closes = _yahoo_intraday(ysym)
+    closes, ext_mask = _yahoo_intraday(ysym, prepost=True)
+    ext = _yahoo_extended(ysym)
     # profile2 is empty for ETFs (SPY, QQQ ...): take the name from Yahoo then
     name = prof.get("name") or _yahoo_info(ysym)["name"] or sym
     exchange = prof.get("exchange", "")
@@ -192,6 +212,8 @@ def fetch_finnhub(sym: str, key: str) -> Quote | None:
         closes=closes, source="Finnhub", realtime=True,
         tv_symbol=f"{tv_ex}:{sym}" if tv_ex else sym, logo=prof.get("logo", ""),
         chart_note="chart: Yahoo" if len(closes) else "",
+        change_label="at close" if ext else "today",
+        ext_label=ext[0] if ext else "", ext_price=ext[1] if ext else None, ext_mask=ext_mask,
     )
 
 
@@ -225,21 +247,68 @@ def _yahoo_info(ysym: str) -> dict:
     return _yahoo_info_cache[ysym]
 
 
-def _yahoo_intraday(ysym: str) -> np.ndarray:
-    """Intraday closes for the chart; an empty array on failure."""
+REGULAR_OPEN, REGULAR_CLOSE = 9 * 60 + 30, 16 * 60  # US stocks, minutes after midnight ET
+
+
+def _yahoo_intraday(ysym: str, prepost: bool = False) -> tuple[np.ndarray, np.ndarray | None]:
+    """Intraday closes for the chart, and (with prepost) a mask of extended-hours points.
+
+    Returns (empty array, None) on failure.
+    """
     try:
         t = yf.Ticker(ysym)
-        hist = t.history(period="1d", interval="5m")
+        hist = t.history(period="1d", interval="5m", prepost=prepost)
         if len(hist) < 2:  # new session just opened, or thinly traded
-            hist = t.history(period="5d", interval="30m")
-        return hist["Close"].dropna().to_numpy() if not hist.empty else np.array([])
+            hist = t.history(period="5d", interval="30m", prepost=prepost)
+        hist = hist.dropna(subset=["Close"])
+        if hist.empty:
+            return np.array([]), None
+        closes = hist["Close"].to_numpy()
+        if not prepost:
+            return closes, None
+        idx = hist.index.tz_convert("America/New_York")
+        minutes = idx.hour * 60 + idx.minute
+        ext = ~((minutes >= REGULAR_OPEN) & (minutes < REGULAR_CLOSE))
+        return closes, np.asarray(ext, dtype=bool)
     except Exception:
         log.debug("yahoo intraday failed for %s", ysym, exc_info=True)
-        return np.array([])
+        return np.array([]), None
 
 
-def fetch_yahoo(sym: str, ysym: str, tv_symbol: str, name: str | None = None) -> Quote | None:
-    closes = _yahoo_intraday(ysym)
+def _yahoo_extended(ysym: str) -> tuple[str, float] | None:
+    """("Pre-market" | "After hours", price) when the latest trade is outside regular hours.
+
+    Uses Yahoo's quote, which keeps updating after 16:00 ET (and from 04:00 ET pre-market).
+    Returns None during regular hours, or when there was no extended-hours trading since the close.
+    """
+    try:
+        info = yf.Ticker(ysym).get_info()
+    except Exception:
+        log.debug("yahoo extended-hours lookup failed for %s", ysym, exc_info=True)
+        return None
+    _yahoo_info_cache.setdefault(ysym, {
+        "name": info.get("shortName") or info.get("longName"),
+        "exchange": info.get("fullExchangeName") or info.get("exchange") or "",
+    })
+    state = (info.get("marketState") or "").upper()
+    if state == "REGULAR":
+        return None
+    reg_t = info.get("regularMarketTime") or 0
+    pre, pre_t = info.get("preMarketPrice"), info.get("preMarketTime") or 0
+    post, post_t = info.get("postMarketPrice"), info.get("postMarketTime") or 0
+    if state == "PRE" and pre and pre_t > reg_t:
+        return "Pre-market", float(pre)
+    if post and post_t > reg_t:  # after hours, overnight, weekend: last after-hours trade
+        return "After hours", float(post)
+    if pre and pre_t > reg_t:
+        return "Pre-market", float(pre)
+    return None
+
+
+def fetch_yahoo(sym: str, ysym: str, tv_symbol: str, name: str | None = None,
+                extended: bool = False) -> Quote | None:
+    """extended=True for US stocks: adds pre-market/after-hours price and chart points."""
+    closes, ext_mask = _yahoo_intraday(ysym, prepost=extended)
     if len(closes) == 0:
         return None
     t = yf.Ticker(ysym)
@@ -251,11 +320,14 @@ def fetch_yahoo(sym: str, ysym: str, tv_symbol: str, name: str | None = None) ->
     except Exception:
         price, ref, currency = float(closes[-1]), float(closes[0]), "USD"
 
+    ext = _yahoo_extended(ysym) if extended else None
     info = _yahoo_info(ysym)
     return Quote(
         symbol=sym, name=name or info["name"] or sym, price=price, ref_price=ref,
         currency=currency, exchange=info["exchange"], closes=closes,
         source="Yahoo Finance", realtime=False, tv_symbol=tv_symbol,
+        change_label="at close" if ext else "today",
+        ext_label=ext[0] if ext else "", ext_price=ext[1] if ext else None, ext_mask=ext_mask,
     )
 
 
@@ -290,7 +362,7 @@ def _lookup(sym: str) -> Quote | None:
         except Exception:
             log.warning("Finnhub failed for %s, falling back to Yahoo", sym, exc_info=True)
 
-    q = fetch_yahoo(sym, sym.replace(".", "-"), sym)
+    q = fetch_yahoo(sym, sym.replace(".", "-"), sym, extended=True)
     if q:
         return q
 
@@ -327,7 +399,14 @@ def render_sparkline(q: Quote, width_px: int = 600, height_px: int = 140) -> byt
         return None
     dpi = 100
     color = UP_COLOR if q.up else DOWN_COLOR
-    y = np.append(q.closes, q.price) if q.closes[-1] != q.price else q.closes
+    live = q.live_price
+    ext = q.ext_mask if q.ext_mask is not None and len(q.ext_mask) == len(q.closes) \
+        else np.zeros(len(q.closes), dtype=bool)
+    if q.closes[-1] != live:  # end the line at the live price
+        y = np.append(q.closes, live)
+        ext = np.append(ext, q.ext_price is not None)
+    else:
+        y = q.closes
     if len(y) < 2:
         return None
     x = np.arange(len(y))
@@ -340,7 +419,12 @@ def render_sparkline(q: Quote, width_px: int = 600, height_px: int = 140) -> byt
     pad = (hi - lo) * 0.08 or abs(hi) * 0.01 or 1
     bottom, top = lo - pad, hi + pad
 
-    ax.plot(x, y, color=color, lw=2, solid_joinstyle="round")
+    if ext.any():
+        # pre-market / after-hours: lighter line; regular session drawn solid on top
+        ax.plot(x, y, color=color, lw=2, alpha=0.4, solid_joinstyle="round")
+        ax.plot(x, np.where(ext, np.nan, y), color=color, lw=2, solid_joinstyle="round")
+    else:
+        ax.plot(x, y, color=color, lw=2, solid_joinstyle="round")
     if bottom <= q.ref_price <= top:  # only when it doesn't squash the line
         ax.axhline(q.ref_price, color="#8a8f98", lw=1, ls=(0, (2, 3)), alpha=0.8)
 

@@ -42,6 +42,13 @@ def build_preview(q: Quote) -> tuple[discord.Embed, discord.File | None]:
         f"**{q.symbol}**  **{cur}{fmt_price(q.price)}**  "
         f"{arrow} {'+' if q.up else '-'}{change} ({q.change_pct:+.2f}%) {q.change_label}"
     )
+    if q.ext_price is not None:
+        ext_up = q.ext_change >= 0
+        desc += (
+            f"\n{q.ext_label}: **{cur}{fmt_price(q.ext_price)}**  "
+            f"{'▲' if ext_up else '▼'} {'+' if ext_up else '-'}{fmt_price(abs(q.ext_change))} "
+            f"({q.ext_change_pct:+.2f}%)"
+        )
     embed = discord.Embed(
         title=q.name,
         url=q.url,  # TradingView chart
@@ -56,6 +63,8 @@ def build_preview(q: Quote) -> tuple[discord.Embed, discord.File | None]:
     parts = [q.exchange] if q.exchange else []
     parts.append(f"{ref} {fmt_price(q.ref_price)}")
     parts.append(f"{q.source}, {'real-time' if q.realtime else 'may be delayed'}")
+    if q.ext_price is not None and q.source != "Yahoo Finance":
+        parts.append(f"{q.ext_label.lower()}: Yahoo")
     if q.chart_note:
         parts.append(q.chart_note)
     embed.set_footer(text=" · ".join(parts))
