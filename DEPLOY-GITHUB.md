@@ -60,8 +60,11 @@ gh secret set FINNHUB_API_KEY
   cancel the running job and click **Run workflow**.
 - **Cancelled runs in the list are normal.** While the bot runs, each hourly check waits in line and
   replaces the previous one. GitHub shows the replaced ones as "cancelled".
-- **GitHub turns off schedules in public repositories with no activity for 60 days.** If that happens,
-  re-enable it on the Actions tab, or push any commit.
+- **GitHub turns off schedules in public repositories with no activity for 60 days.**
+  The **Keepalive** workflow ([.github/workflows/keepalive.yml](.github/workflows/keepalive.yml)) prevents this.
+  On the 1st of each month it commits a timestamp to `.github/keepalive`, but only if nobody has committed for 25 days.
+  Because of these automatic commits, run `git pull` before you push your own changes.
+  If the bot's workflow still gets turned off, re-enable it on the Actions tab.
 - **Scheduled starts can be late.** GitHub sometimes starts scheduled runs late or skips them when it's busy.
   The handover between sessions doesn't rely on the schedule, so it isn't affected.
 - **Don't run a second copy elsewhere,** for example `python bot.py` on your PC, while the workflow

@@ -1,0 +1,41 @@
+# GitHub turns off scheduled workflows in public repositories after 60 days
+# without repository activity. Once a month this makes a tiny commit (updating
+# .github/keepalive) -- but only if nobody has committed in the last 25 days.
+name: Keepalive
+
+on:
+  schedule:
+    - cron: "23 9 1 * *"   # 1st of every month, 09:23 UTC
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Commit even if the repository was active recently"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Commit if the repository has been quiet
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          last=$(git log -1 --format=%ct)
+          days=$(( ($(date +%s) - last) / 86400 ))
+          echo "Last commit was $days day(s) ago."
+          if [ "$days" -lt 25 ] && [ "$FORCE" != "true" ]; then
+            echo "Repository is active; nothing to do."
+            exit 0
+          fi
+          date -u +"%Y-%m-%dT%H:%M:%SZ" > .github/keepalive
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/keepalive
+          git commit -m "Keepalive: keep scheduled workflows enabled"
+          git push
