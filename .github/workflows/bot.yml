@@ -1,8 +1,10 @@
 # Runs the Discord bot during the daily window (see deploy/gha_session.py).
 #
-# - Every hour, a run checks the clock. Outside the window it exits in seconds.
-# - Inside the window it runs the bot for up to ~5h45m (GitHub stops jobs at 6h),
-#   then queues the next run itself, so the bot comes back within about a minute.
+# - Each run starts the bot for up to ~5h45m (GitHub stops jobs at 6h), then queues
+#   the next run itself, so the bot comes back within about a minute.
+# - Outside the window a run waits (up to ~5h40m) for the window to open, then starts
+#   the bot or queues another wait. So the chain keeps itself going overnight.
+# - The hourly schedule is only a fallback: GitHub often skips scheduled runs.
 # - The concurrency group makes sure only ONE bot runs at a time: a new run waits
 #   until the current one has finished.
 #
@@ -13,7 +15,7 @@ name: Discord bot
 
 on:
   schedule:
-    - cron: "5 * * * *"   # every hour at :05 (GitHub can start scheduled runs late)
+    - cron: "5 * * * *"   # fallback: restarts the chain if it ever breaks (GitHub skips many of these)
   workflow_dispatch:       # "Run workflow" button, and the hand-over between sessions
 
 concurrency:
@@ -36,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Inside the daily window?
+      - name: Inside the daily window? (outside it, wait for it to open)
         id: window
         run: python3 deploy/gha_session.py check
 
@@ -59,7 +61,7 @@ jobs:
         run: python deploy/gha_session.py run
 
       - name: Queue the next session
-        if: steps.session.outputs.continue == 'true'
+        if: steps.session.outputs.continue == 'true' || steps.window.outputs.requeue == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run "${{ github.workflow }}" --repo "${{ github.repository }}" --ref "${{ github.ref_name }}"

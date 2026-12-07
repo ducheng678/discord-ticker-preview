@@ -7,7 +7,12 @@ inside a time window, by default **08:00–22:00 US Central time**.
   Each session stops the bot cleanly and queues the next one.
   **The bot is offline for about a minute at each handover.**
 - Only **one** bot runs at a time. A new session waits until the current one has finished.
-- Outside the window, the hourly check exits within seconds and the bot stays off.
+- At the end of the window the bot stops, and the next run **waits overnight** until the window
+  opens again (in steps of up to about 5h40m), then starts the bot. The chain keeps itself going,
+  so the morning start doesn't depend on GitHub's schedule.
+- An hourly scheduled run is only a fallback that restarts the chain if it ever breaks.
+  GitHub often skips scheduled runs, so after a break the bot can take hours to come back.
+  Starting it by hand (below) is quicker.
 
 ## Requirements
 
@@ -49,23 +54,24 @@ gh secret set FINNHUB_API_KEY
 
 ## 3. Start it
 
-- The hourly schedule starts the bot by itself during the window. The first start may take up to about an hour.
-- To start it right away: **Actions** tab → **Discord bot** → **Run workflow**.
+- **Actions** tab → **Discord bot** → **Run workflow**. Outside the window, the run waits for the window to open.
 - To see it working: open the running job and look for `Logged in as ...` in the **Run the bot** step.
 
 ## Good to know
 
-- **Stop the bot:** **Actions** → **Discord bot** → **⋯** → **Disable workflow**. Use **Enable workflow** to turn it back on.
+- **Stop the bot:** **Actions** → **Discord bot** → **⋯** → **Disable workflow**, then open the run that's
+  in progress and click **Cancel workflow run**. To turn it back on, click **Enable workflow**, then **Run workflow**.
 - **Updating the code:** push your changes. The next session uses the new code. To switch right away,
   cancel the running job and click **Run workflow**.
-- **Cancelled runs in the list are normal.** While the bot runs, each hourly check waits in line and
+- **Cancelled runs in the list are normal.** While a run is going, each new scheduled run waits in line and
   replaces the previous one. GitHub shows the replaced ones as "cancelled".
+- **Long runs at night are normal.** They're waiting for the window and use no paid minutes in a public repository.
 - **GitHub turns off schedules in public repositories with no activity for 60 days.**
   The **Keepalive** workflow ([.github/workflows/keepalive.yml](.github/workflows/keepalive.yml)) prevents this.
   On the 1st of each month it commits a timestamp to `.github/keepalive`, but only if nobody has committed for 25 days.
   Because of these automatic commits, run `git pull` before you push your own changes.
   If the bot's workflow still gets turned off, re-enable it on the Actions tab.
-- **Scheduled starts can be late.** GitHub sometimes starts scheduled runs late or skips them when it's busy.
-  The handover between sessions doesn't rely on the schedule, so it isn't affected.
+- **GitHub's schedule is unreliable.** It often starts scheduled runs late or skips most of them.
+  Neither the handover between sessions nor the overnight wait relies on it.
 - **Don't run a second copy elsewhere,** for example `python bot.py` on your PC, while the workflow
   is running. Otherwise every `$NVDA` gets two replies.
