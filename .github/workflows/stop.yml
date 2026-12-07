@@ -1,0 +1,33 @@
+# Turns the bot off in one click: Actions -> Stop bot -> Run workflow.
+#
+# Disables the "Discord bot" workflow first, so the running session can't queue
+# another one, then cancels its running and queued runs.
+# To turn the bot back on: Actions -> Discord bot -> Enable workflow -> Run workflow.
+name: Stop bot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  stop:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Disable the Discord bot workflow
+        run: gh workflow disable bot.yml --repo "$REPO"
+
+      - name: Cancel its running and queued runs
+        run: |
+          for status in in_progress queued waiting pending requested; do
+            for id in $(gh run list --repo "$REPO" --workflow bot.yml --status "$status" \
+                          --limit 50 --json databaseId --jq '.[].databaseId'); do
+              echo "Cancelling run $id ($status)"
+              gh run cancel "$id" --repo "$REPO" || true
+            done
+          done
+          echo "The bot is off."

@@ -59,8 +59,9 @@ gh secret set FINNHUB_API_KEY
 
 ## Good to know
 
-- **Stop the bot:** **Actions** → **Discord bot** → **⋯** → **Disable workflow**, then open the run that's
-  in progress and click **Cancel workflow run**. To turn it back on, click **Enable workflow**, then **Run workflow**.
+- **Stop the bot:** **Actions** → **Stop bot** → **Run workflow**. It disables the **Discord bot** workflow and
+  cancels its runs ([.github/workflows/stop.yml](.github/workflows/stop.yml)).
+  To turn it back on: **Actions** → **Discord bot** → **Enable workflow**, then **Run workflow**.
 - **Updating the code:** push your changes. The next session uses the new code. To switch right away,
   cancel the running job and click **Run workflow**.
 - **Cancelled runs in the list are normal.** While a run is going, each new scheduled run waits in line and
