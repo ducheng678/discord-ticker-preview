@@ -15,7 +15,7 @@ name: Discord bot
 
 on:
   schedule:
-    - cron: "5 * * * *"   # fallback: restarts the chain if it ever breaks (GitHub skips many of these)
+    - cron: "37 * * * *"  # fallback: restarts the chain if it ever breaks. :37 avoids the busy top of the hour
   workflow_dispatch:       # "Run workflow" button, and the hand-over between sessions
 
 concurrency:
