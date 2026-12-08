@@ -49,7 +49,7 @@ INDICES = {
 }
 
 # $NVDA, $brk.b, $BRK-B ... but not $100, US$5, or $$
-TICKER_RE = re.compile(r"(?<![\w$])\$([A-Za-z]{1,6}(?:[.\-][A-Za-z]{1,3})?)(?![\w$])")
+TICKER_RE = re.compile(r"(?<![A-Za-z0-9_$])\$([A-Za-z]{1,6}(?:[.\-][A-Za-z]{1,3})?)(?![A-Za-z0-9_$])")
 _CODE_RE = re.compile(r"```.*?```|`[^`]*`", re.S)
 
 
