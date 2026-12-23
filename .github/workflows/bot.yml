@@ -10,7 +10,8 @@
 #
 # Repository settings (Settings -> Secrets and variables -> Actions):
 #   Secrets:   DISCORD_TOKEN, FINNHUB_API_KEY
-#   Variables (optional): BOT_TIMEZONE, BOT_DAY_START, BOT_DAY_END
+#   Secrets (optional, auto-reply to one person): AUTO_REPLY_USER, AUTO_REPLY_TEXT
+#   Variables (optional): BOT_TIMEZONE, BOT_DAY_START, BOT_DAY_END, AUTO_REPLY_COOLDOWN_MINUTES
 name: Discord bot
 
 on:
@@ -58,6 +59,9 @@ jobs:
         env:
           DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+          AUTO_REPLY_USER: ${{ secrets.AUTO_REPLY_USER }}
+          AUTO_REPLY_TEXT: ${{ secrets.AUTO_REPLY_TEXT }}
+          AUTO_REPLY_COOLDOWN_MINUTES: ${{ vars.AUTO_REPLY_COOLDOWN_MINUTES }}
         run: python deploy/gha_session.py run
 
       - name: Queue the next session

@@ -10,6 +10,8 @@ There is also a `/quote NVDA` slash command.
 - The bot ignores `$100`, unknown words like `$LOL`, and anything inside `code blocks`.
 - `$BTC`, `$ETH`, `$SOL` … mean crypto. `$SPX`, `$NDX`, `$VIX` mean indices.
   Edit `CRYPTO` and `INDICES` in `quotes.py` to add more.
+- Optional: the bot can answer one person with a fixed text, at most once every 10 minutes per channel.
+  Set `AUTO_REPLY_USER` and `AUTO_REPLY_TEXT` to turn it on.
 
 ## Where prices come from
 
@@ -22,7 +24,6 @@ There is also a `/quote NVDA` slash command.
 - If Finnhub or Binance is down or doesn't know a symbol, the bot falls back to Yahoo.
 - Without `FINNHUB_API_KEY`, stocks use Yahoo too.
 - Crypto that isn't in the list (for example `$WIF`) is still found if Binance lists it against USDT.
-- Each card's footer names its data source and says whether the price is real-time.
 - Finnhub's free plan allows 60 requests a minute. The bot remembers prices for 15 seconds,
   company names for as long as it runs, and unknown `$WORDS` for 10 minutes, so normal chat
   stays well under that limit.

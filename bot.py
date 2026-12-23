@@ -1,6 +1,7 @@
 """Discord bot: type $NVDA in chat and get a price preview card back.
 
-Also adds a /quote slash command for looking a symbol up on purpose.
+Also adds a /quote slash command for looking a symbol up on purpose, and an optional
+fixed auto-reply to one person (AUTO_REPLY_USER and AUTO_REPLY_TEXT).
 """
 from __future__ import annotations
 
@@ -21,6 +22,11 @@ load_dotenv()
 TOKEN = os.environ.get("DISCORD_TOKEN")
 MAX_PREVIEWS = int(os.environ.get("MAX_PREVIEWS_PER_MESSAGE", "3"))
 COOLDOWN = int(os.environ.get("CHANNEL_COOLDOWN_SECONDS", "60"))
+# Auto-reply: off unless both the user and the text are set. Never log either one:
+# the GitHub Actions logs of this repo are public.
+AUTO_REPLY_USER = os.environ.get("AUTO_REPLY_USER", "").strip().lstrip("@").lower()  # username or user ID
+AUTO_REPLY_TEXT = os.environ.get("AUTO_REPLY_TEXT", "").strip()[:2000]  # Discord's message limit
+AUTO_REPLY_COOLDOWN = float(os.environ.get("AUTO_REPLY_COOLDOWN_MINUTES") or "10") * 60
 
 log = logging.getLogger("cashtag-bot")
 
@@ -30,6 +36,7 @@ client = discord.Client(intents=intents)
 tree = app_commands.CommandTree(client)
 
 _last_preview: dict[tuple[int, str], float] = {}  # (channel id, symbol) -> time
+_last_auto_reply: dict[int, float] = {}  # channel id -> time
 
 
 def build_preview(q: Quote) -> tuple[discord.Embed, discord.File | None]:
@@ -84,9 +91,30 @@ async def on_ready():
     log.info("Logged in as %s (%s)", client.user, client.user.id)
 
 
+async def auto_reply(message: discord.Message) -> None:
+    """Answer the configured person with the fixed text, at most once per cooldown per channel."""
+    if not (AUTO_REPLY_USER and AUTO_REPLY_TEXT and message.guild):
+        return
+    # the unique username, not the display name: anyone can copy a display name
+    if AUTO_REPLY_USER not in (str(message.author.id), message.author.name.lower()):
+        return
+    now = time.time()
+    if now - _last_auto_reply.get(message.channel.id, 0) < AUTO_REPLY_COOLDOWN:
+        return
+    _last_auto_reply[message.channel.id] = now
+    try:
+        # no pings, even if the text contains @everyone or a mention
+        await message.reply(AUTO_REPLY_TEXT, allowed_mentions=discord.AllowedMentions.none())
+    except discord.HTTPException as e:  # must not stop the price cards
+        log.warning("auto-reply failed: HTTP %s", e.status)
+
+
 @client.event
 async def on_message(message: discord.Message):
-    if message.author.bot or "$" not in message.content:
+    if message.author.bot:
+        return
+    await auto_reply(message)
+    if "$" not in message.content:
         return
 
     now = time.time()
@@ -131,6 +159,10 @@ def main():
     logging.getLogger("yfinance").setLevel(logging.CRITICAL)  # unknown $WORDS are normal, not errors
     if not os.environ.get("FINNHUB_API_KEY"):
         log.warning("FINNHUB_API_KEY is not set: stock prices will come from Yahoo and may be delayed")
+    if AUTO_REPLY_USER and AUTO_REPLY_TEXT:
+        log.info("Auto-reply is on")
+    elif AUTO_REPLY_USER or AUTO_REPLY_TEXT:
+        log.warning("Auto-reply is off: set both AUTO_REPLY_USER and AUTO_REPLY_TEXT")
     client.run(TOKEN, log_handler=None)
 
 
