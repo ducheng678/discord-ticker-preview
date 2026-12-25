@@ -52,20 +52,20 @@ gh secret set FINNHUB_API_KEY
 | `BOT_DAY_START` | `07:00` | `08:00` |
 | `BOT_DAY_END` | `23:30`; `24:00` means midnight | `22:00` |
 
-### Auto-reply to one person (optional)
+### Auto-reply to chosen people (optional)
 
-The bot can answer one person's messages with a fixed text. It's off until you add both of these as **Secrets**
+The bot can answer certain people's messages with a fixed text. It's off until you add both of these as **Secrets**
 (not Variables, so they stay hidden in the public logs):
 
 | Secret | Value |
 |---|---|
-| `AUTO_REPLY_USER` | the person's Discord username (not the display name) or numeric user ID |
+| `AUTO_REPLY_USER` | their Discord username (not the display name) or numeric user ID. For several people, separate them with commas: `name1, name2` |
 | `AUTO_REPLY_TEXT` | the text to send |
 
 - **Username or ID:** the username is the smaller name on the person's profile. If they change it, the auto-reply
   stops working. The ID never changes: turn on **User Settings → Advanced → Developer Mode**, then right-click
   the person and choose **Copy User ID**.
-- **How often:** at most once every 10 minutes per channel. To change it, add the variable
+- **How often:** at most once every 10 minutes per person and channel. To change it, add the variable
   `AUTO_REPLY_COOLDOWN_MINUTES`, for example `30`. The count starts over when a new session starts.
 - **Changes apply when the bot next starts.** To apply them right away, cancel the running job and click **Run workflow**.
 - **To turn it off,** delete either secret.

@@ -10,7 +10,7 @@ There is also a `/quote NVDA` slash command.
 - The bot ignores `$100`, unknown words like `$LOL`, and anything inside `code blocks`.
 - `$BTC`, `$ETH`, `$SOL` … mean crypto. `$SPX`, `$NDX`, `$VIX` mean indices.
   Edit `CRYPTO` and `INDICES` in `quotes.py` to add more.
-- Optional: the bot can answer one person with a fixed text, at most once every 10 minutes per channel.
+- Optional: the bot can answer chosen people with a fixed text, at most once every 10 minutes per person and channel.
   Set `AUTO_REPLY_USER` and `AUTO_REPLY_TEXT` to turn it on.
 
 ## Where prices come from

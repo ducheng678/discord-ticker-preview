@@ -10,7 +10,7 @@
 #
 # Repository settings (Settings -> Secrets and variables -> Actions):
 #   Secrets:   DISCORD_TOKEN, FINNHUB_API_KEY
-#   Secrets (optional, auto-reply to one person): AUTO_REPLY_USER, AUTO_REPLY_TEXT
+#   Secrets (optional, auto-reply to chosen people): AUTO_REPLY_USER, AUTO_REPLY_TEXT
 #   Variables (optional): BOT_TIMEZONE, BOT_DAY_START, BOT_DAY_END, AUTO_REPLY_COOLDOWN_MINUTES
 name: Discord bot
 
