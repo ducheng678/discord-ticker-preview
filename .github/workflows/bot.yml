@@ -10,8 +10,9 @@
 #
 # Repository settings (Settings -> Secrets and variables -> Actions):
 #   Secrets:   DISCORD_TOKEN, FINNHUB_API_KEY
-#   Secrets (optional, auto-reply to chosen people): AUTO_REPLY_USER, AUTO_REPLY_TEXT
 #   Variables (optional): BOT_TIMEZONE, BOT_DAY_START, BOT_DAY_END, AUTO_REPLY_COOLDOWN_MINUTES
+#   Variables or secrets (optional, auto-reply to chosen people): AUTO_REPLY_USER, AUTO_REPLY_TEXT
+#     The variable wins if both exist. Variables show up in the public logs, secrets don't.
 name: Discord bot
 
 on:
@@ -59,8 +60,8 @@ jobs:
         env:
           DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
           FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
-          AUTO_REPLY_USER: ${{ secrets.AUTO_REPLY_USER }}
-          AUTO_REPLY_TEXT: ${{ secrets.AUTO_REPLY_TEXT }}
+          AUTO_REPLY_USER: ${{ vars.AUTO_REPLY_USER || secrets.AUTO_REPLY_USER }}
+          AUTO_REPLY_TEXT: ${{ vars.AUTO_REPLY_TEXT || secrets.AUTO_REPLY_TEXT }}
           AUTO_REPLY_COOLDOWN_MINUTES: ${{ vars.AUTO_REPLY_COOLDOWN_MINUTES }}
         run: python deploy/gha_session.py run
 

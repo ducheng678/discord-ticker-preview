@@ -54,10 +54,10 @@ gh secret set FINNHUB_API_KEY
 
 ### Auto-reply to chosen people (optional)
 
-The bot can answer certain people's messages with a fixed text. It's off until you add both of these as **Secrets**
-(not Variables, so they stay hidden in the public logs):
+The bot can answer certain people's messages with a fixed text. It's off until you add both of these,
+each as a **Variable** or a **Secret**:
 
-| Secret | Value |
+| Name | Value |
 |---|---|
 | `AUTO_REPLY_USER` | their Discord username (not the display name) or numeric user ID. For several people, separate them with commas: `name1, name2` |
 | `AUTO_REPLY_TEXT` | the text to send |
@@ -68,7 +68,10 @@ The bot can answer certain people's messages with a fixed text. It's off until y
 - **How often:** at most once every 10 minutes per person and channel. To change it, add the variable
   `AUTO_REPLY_COOLDOWN_MINUTES`, for example `30`. The count starts over when a new session starts.
 - **Changes apply when the bot next starts.** To apply them right away, cancel the running job and click **Run workflow**.
-- **To turn it off,** delete either secret.
+- **Variable or secret?** You can see and edit a variable's current value, but it also appears in the run logs,
+  which anyone can read in a public repository. A secret stays hidden, even from you.
+  If you add both with the same name, the variable is used.
+- **To turn it off,** delete either name, from Variables and from Secrets.
 
 ## 3. Start it
 
